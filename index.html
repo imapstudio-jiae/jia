@@ -703,12 +703,12 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
             </div>
             <div>
               <b>사진 고르기</b>
-              <small>긴 변 1,500px로 줄여서 가볍게 담아요</small>
+              <small>긴 변 2,200px 고화질로 선명하게 담아요</small>
             </div>
             <button class="pick" type="button" data-action="pick-photos">＋ 사진</button>
           </div>
           <div class="thumbs" id="drafts"></div>
-          <div class="size-note" id="sizeNote">사진 0장 · 0MB / 5MB</div>
+          <div class="size-note" id="sizeNote">사진 0장 · 0MB / 10MB</div>
           <div class="up" id="up" hidden>
             <div class="up-bar"><i id="upBar"></i></div>
             <div class="up-txt" id="upTxt">사진 준비 중…</div>
@@ -752,7 +752,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   const PASSWORD = '2024';
   const UNLOCK_KEY = 'yeobaek_unlocked_v1';
   const AUTHOR_KEY = 'yeobaek_author_v1';
-  const MAX_BYTES = 5 * 1024 * 1024;   // 한 기록당 5MB
+  const MAX_BYTES = 10 * 1024 * 1024;   // 한 기록당 10MB
   const WEEK = ['일','월','화','수','목','금','토'];
 
   /* ---------------------------------------------------------------
@@ -1041,13 +1041,13 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   }
   async function compress(file){
     const bmp = await loadBitmap(file);
-    let edge = 1500, q = 0.78, out = draw(bmp, edge, q), guard = 0;
-    while (out.length > 1400000 && guard++ < 6){
-      if (q > 0.61) q -= 0.07;
-      else { edge = Math.round(edge * 0.82); q = 0.72; }
+    let edge = 2200, q = 0.90, out = draw(bmp, edge, q), guard = 0;
+    while (out.length > 2500000 && guard++ < 6){
+      if (q > 0.80) q -= 0.05;
+      else { edge = Math.round(edge * 0.86); q = 0.86; }
       out = draw(bmp, edge, q);
     }
-    const thumb = draw(bmp, 300, 0.7);
+    const thumb = draw(bmp, 900, 0.86);
     if (bmp.close) bmp.close();
     return { src: out, thumb };
   }
@@ -1057,7 +1057,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     return new Promise((resolve) => {
       if (!src) return resolve('');
       const img = new Image();
-      img.onload = () => { try { resolve(draw(img, 300, 0.7)); } catch(_){ resolve(''); } };
+      img.onload = () => { try { resolve(draw(img, 900, 0.86)); } catch(_){ resolve(''); } };
       img.onerror = () => resolve('');
       img.src = src;
     });
@@ -1084,7 +1084,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     const used = draftBytes();
     const note = $('#sizeNote');
     note.classList.toggle('warn', used > MAX_BYTES * 0.9);
-    note.innerHTML = `사진 <b>${state.draft.photos.length}장</b> · <b>${bytes(used)}</b> / 5MB`;
+    note.innerHTML = `사진 <b>${state.draft.photos.length}장</b> · <b>${bytes(used)}</b> / 10MB`;
   }
 
   function openForm(item){
@@ -1167,7 +1167,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     txt.textContent = '사진 준비 완료';
     setTimeout(() => { up.hidden = true; bar.style.width = '0%'; }, 700);
     renderDrafts();
-    if (skipped) toast(`한 기록은 5MB까지 담겨요. ${skipped}장은 담지 못했어요.`);
+    if (skipped) toast(`한 기록은 10MB까지 담겨요. ${skipped}장은 담지 못했어요.`);
   }
 
   async function saveForm(e){
@@ -1198,7 +1198,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     }
     if (draftBytes() > MAX_BYTES){
       err.hidden = false;
-      err.textContent = '사진이 5MB를 넘었어요. 몇 장 빼고 다시 저장해 주세요.';
+      err.textContent = '사진이 10MB를 넘었어요. 몇 장 빼고 다시 저장해 주세요.';
       return;
     }
     err.hidden = true;
