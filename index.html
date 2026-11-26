@@ -172,15 +172,22 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   background:linear-gradient(90deg,var(--line) 0%, rgba(194,223,239,0) 88%);
 }
 .rec-top,.rec h2,.rec .photo,.rec .memo,.rec-foot{position:relative;z-index:1}
-.rec-top{display:flex;align-items:center;gap:8px;padding-right:30px}
+.rec-top{display:flex;align-items:center;gap:7px;padding-right:30px}
 .tag{
   display:inline-flex;align-items:center;gap:5px;height:25px;padding:0 10px;border-radius:999px;
   background:var(--badge);border:1.5px solid var(--line);color:var(--deep);
   font-size:11px;font-weight:600;max-width:64%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  min-width:0;flex:0 1 auto;
 }
 .tag svg{width:10px;height:10px;color:var(--deep);flex:0 0 auto}
-.date{margin-left:auto;font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.03em;white-space:nowrap}
+.date{margin-left:auto;font-family:var(--sans);font-size:12.5px;color:var(--muted);letter-spacing:.03em;white-space:nowrap;flex:0 0 auto}
 .date em{font-style:normal;font-size:10.5px;color:var(--faint);margin-left:3px}
+/* 작성(쓴) 시간 — 날짜 옆에 또렷하게 */
+.tm{
+  display:inline-flex;align-items:center;gap:3px;font-family:var(--sans);
+  font-size:11.5px;font-weight:600;color:var(--ink-2);letter-spacing:.01em;white-space:nowrap;flex:0 0 auto;
+}
+.tm svg{width:10px;height:10px;flex:0 0 auto;color:var(--deep);opacity:.85}
 .rec h2{
   margin:11px 1px 12px;font-family:var(--sans);font-weight:600;font-size:18.5px;
   line-height:1.42;letter-spacing:-.012em;color:var(--ink);
@@ -382,6 +389,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
 .detail-body{max-width:680px;margin:0 auto;padding:20px 22px calc(46px + env(safe-area-inset-bottom))}
 .d-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .d-head .date{font-size:13px;color:var(--ink-2);margin-left:0}
+.d-head .tm{font-size:12.5px;margin-left:2px}
 .d-title{
   margin:13px 0 4px;font-family:var(--sans);font-weight:600;font-size:25px;line-height:1.4;
   letter-spacing:-.015em;color:var(--ink);
@@ -673,15 +681,28 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     </div>
 
     <div class="sheet-body">
+      <div class="field">
+        <label>작성자</label>
+        <div class="seg" id="seg">
+          <button type="button" data-author="지애"><span class="av">지</span>지애</button>
+          <button type="button" data-author="인웅"><span class="av">인</span>인웅쌤</button>
+        </div>
+      </div>
+
       <div class="row2">
         <div class="field">
           <label for="fDate">날짜</label>
           <input class="input" type="date" id="fDate" required>
         </div>
         <div class="field">
-          <label for="fPlace">장소</label>
-          <input class="input" type="text" id="fPlace" maxlength="40" placeholder="예: 광명 · 안양천">
+          <label for="fTime">쓴 시간</label>
+          <input class="input" type="time" id="fTime">
         </div>
+      </div>
+
+      <div class="field">
+        <label for="fPlace">장소</label>
+        <input class="input" type="text" id="fPlace" maxlength="40" placeholder="예: 광명 · 안양천">
       </div>
 
       <div class="field">
@@ -714,14 +735,6 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
             <div class="up-txt" id="upTxt">사진 준비 중…</div>
           </div>
           <input type="file" id="fileInput" accept="image/*" multiple hidden>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>작성자</label>
-        <div class="seg" id="seg">
-          <button type="button" data-author="지애"><span class="av">지</span>지애</button>
-          <button type="button" data-author="인웅"><span class="av">인</span>인웅쌤</button>
         </div>
       </div>
 
@@ -764,12 +777,38 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   const pad2 = (n) => String(n).padStart(2, '0');
   const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; };
   const parseDate = (s) => { const [y,m,d] = String(s||'').split('-').map(Number); return new Date(y||1970,(m||1)-1,d||1); };
+  /* 쓴 시간은 한국 시간(Asia/Seoul = UTC+9) 기준으로 다룬다 */
+  const KST_MS = 9 * 60 * 60 * 1000;
+  const nowHM = () => { const k = new Date(Date.now() + KST_MS); return `${pad2(k.getUTCHours())}:${pad2(k.getUTCMinutes())}`; };
+  const kstHM = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    const k = new Date(d.getTime() + KST_MS);
+    return `${pad2(k.getUTCHours())}:${pad2(k.getUTCMinutes())}`;
+  };
+  const isHM = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v == null ? '' : v).trim());
+  /* "20:44" → "오후 8:44" */
+  function hmLabel(hm){
+    const s = String(hm == null ? '' : hm).trim();
+    if (!isHM(s)) return '';
+    const [h0, mi] = s.split(':');
+    const h = Number(h0);
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `${h < 12 ? '오전' : '오후'} ${h12}:${mi}`;
+  }
+  /* 기록의 쓴 시간: 저장된 time이 있으면 그것, 없으면 만든 시각(createdAt)의 한국시간 시:분 */
+  const recHM = (it) => {
+    const t = it && typeof it.time === 'string' ? it.time.trim() : '';
+    return isHM(t) ? t : kstHM(it && it.createdAt);
+  };
   const bytes = (n) => !n ? '0KB' : n >= 1024*1024 ? (n/1048576).toFixed(1)+'MB' : Math.max(1, Math.round(n/1024))+'KB';
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
 
   const SPRIG = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 27c0-7 3-12 9-15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M17.5 12.6c-4.2.3-6.4-1.6-6.6-4.9 3.4-.6 5.9 1 6.6 4.9Z" fill="currentColor" opacity=".9"/><path d="M17.8 12.2c-.6-4.1 1.2-6.6 4.4-7.2.8 3.3-.8 6-4.4 7.2Z" fill="currentColor" opacity=".7"/></svg>`;
   const ICON_PIN = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.6c-3.6 0-6.4 2.8-6.4 6.3 0 4.5 6.4 12.5 6.4 12.5s6.4-8 6.4-12.5c0-3.5-2.8-6.3-6.4-6.3Zm0 8.9a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2Z"/></svg>`;
   const ICON_LOCK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4.5" y="10.5" width="15" height="10" rx="2.6"/><path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7"/></svg>`;
+  const ICON_CLOCK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.1 2"/></svg>`;
 
   function toast(msg){
     const t = $('#toast');
@@ -927,6 +966,11 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
       ? `<i class="av b">인</i>`
       : `<i class="av">지</i>`;
   }
+  /* 날짜 옆에 붙는 쓴 시간(오전 8:50 / 오후 8:44) */
+  function tmHTML(it){
+    const label = hmLabel(recHM(it));
+    return label ? `<span class="tm" title="쓴 시간">${ICON_CLOCK}${esc(label)}</span>` : '';
+  }
 
   function cardHTML(it){
     const photos = Number(it.photoCount || 0);
@@ -935,7 +979,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     return `<div class="rec" role="button" tabindex="0" data-action="open" data-id="${esc(it.id)}" aria-label="${esc(it.title)} 기록 열기">
       <div class="rec-top">
         ${it.place ? `<span class="tag">${ICON_PIN}${esc(it.place)}</span>` : `<span class="tag">${ICON_PIN}여백</span>`}
-        <span class="date">${dateShort(it.date)}</span>
+        <span class="date">${dateShort(it.date)}</span>${tmHTML(it)}
       </div>
       <h2>${esc(it.title || '이름 없는 하루')}</h2>
       ${it.thumb
@@ -1098,6 +1142,8 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
       $('#formSub').textContent = '남겨 둔 내용을 다듬어요';
       $('#saveBtn').textContent = '고친 내용 저장';
       $('#fDate').value = item.date || todayStr();
+      /* 저장된 쓴 시간 → 없으면 만든 시각(createdAt)의 한국시간 시:분 */
+      $('#fTime').value = recHM(item);
       $('#fPlace').value = item.place || '';
       $('#fTitle').value = item.title || '';
       $('#fMemo').value = item.memo || '';
@@ -1111,6 +1157,8 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
       $('#formSub').textContent = '그날의 사진과 마음을 남겨 두세요';
       $('#saveBtn').textContent = '기록 저장';
       $('#fDate').value = todayStr();
+      /* 새 기록은 지금 시각이 기본값 */
+      $('#fTime').value = nowHM();
       $('#fPlace').value = '';
       $('#fTitle').value = '';
       $('#fMemo').value = '';
@@ -1118,6 +1166,8 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     }
     renderDrafts();
     $('#up').hidden = true;
+    const body = $('.sheet-body');
+    if (body) body.scrollTop = 0;   /* 열 때는 항상 맨 위(작성자)부터 보이게 */
     const w = $('#formWrap');
     w.hidden = false;
     document.body.classList.add('lock-scroll');
@@ -1178,6 +1228,8 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     const place = $('#fPlace').value.trim();
     const title = $('#fTitle').value.trim();
     const memo = $('#fMemo').value.trim();
+    const timeRaw = ($('#fTime').value || '').trim();
+    const time = isHM(timeRaw) ? timeRaw : '';
     const author = state.draft.author || '지애';
     const err = $('#formErr');
     const isEdit = !!state.draft.editingKey;
@@ -1227,6 +1279,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
 
     const detail = {
       id, date, place, title, memo, author,
+      time,
       photos,
       comments,
       createdAt,
@@ -1237,7 +1290,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     if (!thumb && state.draft.photos[0]?.src) thumb = await makeThumb(state.draft.photos[0].src);
 
     const indexItem = {
-      id, key, date, place, title, author,
+      id, key, date, place, title, author, time,
       photoCount: photos.length,
       commentCount: comments.length,
       thumb,
@@ -1314,7 +1367,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     $('#detailBody').innerHTML = `
       <div class="d-head">
         ${rec.place ? `<span class="tag">${ICON_PIN}${esc(rec.place)}</span>` : ''}
-        <span class="date">${(() => { const dt = parseDate(rec.date); return `${dt.getFullYear()}. ${dt.getMonth()+1}. ${pad2(dt.getDate())} <em>${WEEK[dt.getDay()]}요일</em>`; })()}</span>
+        <span class="date">${(() => { const dt = parseDate(rec.date); return `${dt.getFullYear()}. ${dt.getMonth()+1}. ${pad2(dt.getDate())} <em>${WEEK[dt.getDay()]}요일</em>`; })()}</span>${tmHTML(rec)}
       </div>
       <h2 class="d-title">${esc(rec.title || '이름 없는 하루')}</h2>
       <div class="d-who">${authorMark(rec.author)}${esc(authorJosa(rec.author))} 남김 <span class="dot">·</span> ${photos.length ? '사진 ' + photos.length + '장' : '글만'}</div>
@@ -1703,7 +1756,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   /* 홈 화면에 앱처럼 설치하기 위한 최소 서비스 워커 (캐시를 쓰지 않아 항상 최신 화면) */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js?v=inungssaem', { scope: './', updateViaCache: 'none' }).catch(function () {});
+      navigator.serviceWorker.register('sw.js?v=inungssaem-20261127-2', { scope: './', updateViaCache: 'none' }).catch(function () {});
     });
   }
 </script>
