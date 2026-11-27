@@ -1015,8 +1015,8 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
 
   /* 키패드: 손가락이 닿는 순간 바로 반응한다.
      click 은 300ms 대기·중복 판정 때문에 빠르게 누르면 한 번썩 씹힌다.
-     pointerdown 에서 먼저 처리하고, 뒤따라 오는 click 은 시간으로 걸러 낸다. */
-  let lastKeyTap = 0;
+     pointerdown 에서 먼저 세고, 뒤따라 오는 click 은 한 번만 버린다(오래 눌러도 두 번 세지 않게). */
+  let keyPointerArmed = false;
   function keypadTap(e){
     const b = e.target && e.target.closest ? e.target.closest('[data-k]') : null;
     if (!b || !$('#keypad').contains(b)) return false;
@@ -1026,12 +1026,13 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   if (window.PointerEvent){
     $('#keypad').addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      lastKeyTap = Date.now();
-      if (keypadTap(e)) e.preventDefault();   /* 이어서 오는 click 은 무시된다 */
+      keyPointerArmed = true;
+      if (keypadTap(e)) e.preventDefault();   /* 이어서 오는 click 은 아래에서 걸러 낸다 */
     });
+    $('#keypad').addEventListener('pointercancel', () => { keyPointerArmed = false; });
     $('#keypad').addEventListener('click', (e) => {
-      if (Date.now() - lastKeyTap < 900) return;   /* pointerdown 에서 이미 처리 */
-      keypadTap(e);
+      if (keyPointerArmed){ keyPointerArmed = false; return; }   /* 이미 센 터치 */
+      keypadTap(e);   /* 키보드로 누른 경우 등 */
     });
   } else {
     $('#keypad').addEventListener('click', keypadTap);
@@ -1965,7 +1966,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   /* 홈 화면에 앱처럼 설치하기 위한 최소 서비스 워커 (캐시를 쓰지 않아 항상 최신 화면) */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js?v=inungssaem-20261127-4', { scope: './', updateViaCache: 'none' }).catch(function () {});
+      navigator.serviceWorker.register('sw.js?v=inungssaem-20261127-5', { scope: './', updateViaCache: 'none' }).catch(function () {});
     });
   }
 </script>
