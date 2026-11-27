@@ -856,6 +856,81 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   };
 
   /* ---------------------------------------------------------------
+     뒤로 가기 (휴대폰 back 버튼)
+     history 한 칸을 화면 한 겹으로 쓴다. 폰의 뒤로 가기(popstate)는
+     지금 열린 맨 위 겹을 닫고, 화면 안의 닫기 버튼도 같은 겹을 닫은 뒤
+     히스토리를 그만큼 되돌려 둘이 어긋나지 않게 한다.
+  --------------------------------------------------------------- */
+  const nav = { stack: [], depth: 0 };   // stack: [{ name, pushed }]
+
+  function navTop(){
+    return nav.stack.length ? nav.stack[nav.stack.length - 1].name : '';
+  }
+
+  /* 화면을 연다 → 히스토리에 한 칸 쌓는다.
+     같은 화면이 이미 맨 위면(내용만 갱신) 겹치지 않는다. */
+  function navPush(name){
+    if (navTop() === name) return;
+    let pushed = false;
+    try {
+      history.pushState({ yeobaek: nav.depth + 1, layer: name }, '');
+      pushed = true;
+    } catch (e){}
+    if (pushed) nav.depth += 1;
+    nav.stack.push({ name, pushed });
+  }
+
+  /* 화면을 실제로 닫는다 (히스토리는 건드리지 않는다) */
+  function navCloseDom(name){
+    if (name === 'viewer') closeViewer();
+    else if (name === 'form') closeForm(true);
+    else if (name === 'detail') closeDetail(true);
+    else if (name === 'confirm') $('#confirmBox')?.remove();
+  }
+
+  /* 화면 안의 × / 닫기: 그 화면과 그 위 겹을 닫고 히스토리도 되돌린다 */
+  function navClose(name){
+    let idx = -1;
+    for (let i = nav.stack.length - 1; i >= 0; i--){
+      if (nav.stack[i].name === name){ idx = i; break; }
+    }
+    if (idx === -1){ navCloseDom(name); return; }   /* 추적 밖의 화면은 그냥 닫는다 */
+    let steps = 0;
+    while (nav.stack.length > idx){
+      const top = nav.stack.pop();
+      if (top.pushed){ nav.depth -= 1; steps += 1; }
+      navCloseDom(top.name);
+    }
+    if (steps){ try { history.go(-steps); } catch (e){} }
+  }
+
+  /* 잠금처럼 앱을 처음 상태로 되돌릴 때: 쌓인 겹을 모두 버리고 히스토리도 원점으로 */
+  function navReset(){
+    const steps = nav.depth;
+    nav.stack.length = 0;
+    nav.depth = 0;
+    if (steps){ try { history.go(-steps); } catch (e){} }
+  }
+
+  /* 폰의 뒤로 가기: 지금 히스토리 위치에 맞춰 겹을 닫는다 */
+  window.addEventListener('popstate', (e) => {
+    const d = (e.state && Number.isInteger(e.state.yeobaek)) ? e.state.yeobaek : 0;
+    while (nav.depth > d && nav.stack.length){
+      const top = nav.stack.pop();
+      if (top.pushed) nav.depth -= 1;
+      navCloseDom(top.name);
+    }
+    if (nav.depth > d) nav.depth = d;   /* 안전 정렬 */
+  });
+
+  /* 새로 열었을 때 예전에 남아 있던 겹이 있으면 원점으로 되돌린다 */
+  function initNav(){
+    const d = (history.state && Number.isInteger(history.state.yeobaek)) ? history.state.yeobaek : 0;
+    if (d > 0){ try { history.go(-d); } catch (e){} }
+  }
+  initNav();
+
+  /* ---------------------------------------------------------------
      잠금
   --------------------------------------------------------------- */
   let entered = '';
@@ -892,6 +967,8 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   }
   function lockNow(){
     sessionStorage.removeItem(UNLOCK_KEY);
+    navReset();
+    $('#confirmBox')?.remove();
     closeForm(true);
     closeDetail(true);
     closeViewer();
@@ -1171,6 +1248,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     const w = $('#formWrap');
     w.hidden = false;
     document.body.classList.add('lock-scroll');
+    navPush('form');
     setTimeout(() => { if (!item) $('#fTitle').focus({ preventScroll: true }); }, 60);
   }
 
@@ -1311,7 +1389,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
       state.items = items.slice().sort((a,b) => (b.date||'').localeCompare(a.date||'') || String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
       state.loaded = true;
       renderList();
-      closeForm();
+      navClose('form');
       if (wasDetailOpen) openDetail(id);
       toast(isEdit ? '고친 내용을 저장했어요.' : '기록을 남겼어요.');
     } catch (err2){
@@ -1337,6 +1415,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     $('#detail').hidden = false;
     document.body.classList.add('lock-scroll');
     $('#detail').scrollTop = 0;
+    navPush('detail');
 
     let rec = null;
     try {
@@ -1521,6 +1600,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
       </div>
     </div>`;
     document.body.appendChild(box);
+    navPush('confirm');
   }
   async function doDeleteComment(cid){
     const rec = state.detail;
@@ -1533,7 +1613,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
       const comments = (Array.isArray(fresh.comments) ? fresh.comments : []).filter(c => c && c.id !== cid);
       await sbPut(rec.key, { ...fresh, comments });
       rec.comments = comments;
-      $('#confirmBox')?.remove();
+      navClose('confirm');
       refreshComments();
       syncCommentCount(rec.id, comments.length);
       toast('댓글을 지웠어요.');
@@ -1587,6 +1667,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
       </div>
     </div>`;
     document.body.appendChild(box);
+    navPush('confirm');
   }
   async function doDelete(){
     const rec = state.detail;
@@ -1602,8 +1683,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
         : state.items.filter(x => x.id !== rec.id);
       await sbPut(IDX_KEY, { version: 1, items });
       state.items = items;
-      $('#confirmBox')?.remove();
-      closeDetail();
+      navClose('detail');
       renderList();
       toast('기록을 지웠어요.');
     } catch (err){
@@ -1623,6 +1703,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     state.viewer = { photos, i: Math.max(0, Math.min(i, photos.length - 1)) };
     $('#viewer').hidden = false;
     document.body.classList.add('lock-scroll');
+    navPush('viewer');
     paintViewer();
   }
   function paintViewer(){
@@ -1677,20 +1758,20 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
     else if (a === 'new') openForm(null);
     else if (a === 'reload'){ state.loaded = false; renderList(); loadIndex(); }
     else if (a === 'open') openDetail(t.dataset.id);
-    else if (a === 'close-detail') closeDetail();
+    else if (a === 'close-detail') navClose('detail');
     else if (a === 'edit-detail'){ if (state.detail) openForm(state.detail); }
     else if (a === 'delete-detail') askDelete();
-    else if (a === 'cancel-delete') $('#confirmBox')?.remove();
+    else if (a === 'cancel-delete') navClose('confirm');
     else if (a === 'confirm-delete') doDelete();
     else if (a === 'cm-author') setCommentAuthor(t.dataset.author);
     else if (a === 'cm-send') addComment();
     else if (a === 'cm-del') askDeleteComment(t.dataset.cid);
     else if (a === 'confirm-del-comment') doDeleteComment(t.dataset.cid);
-    else if (a === 'cancel-confirm') $('#confirmBox')?.remove();
-    else if (a === 'close-form') closeForm();
+    else if (a === 'cancel-confirm') navClose('confirm');
+    else if (a === 'close-form') navClose('form');
     else if (a === 'pick-photos') $('#fileInput').click();
     else if (a === 'view-photo') openViewer(Number(t.dataset.i) || 0);
-    else if (a === 'close-viewer') closeViewer();
+    else if (a === 'close-viewer') navClose('viewer');
     else if (a === 'prev-photo') stepViewer(-1);
     else if (a === 'next-photo') stepViewer(1);
     else if (a === 'rm-photo'){
@@ -1714,7 +1795,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   $('#form').addEventListener('submit', saveForm);
 
   $('#formWrap').addEventListener('click', (e) => {
-    if (e.target === $('#formWrap')) closeForm();
+    if (e.target === $('#formWrap')) navClose('form');
   });
 
   document.addEventListener('keydown', (e) => {
@@ -1729,10 +1810,10 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
       return;
     }
     if (e.key === 'Escape'){
-      if ($('#confirmBox')) $('#confirmBox').remove();
-      else if (!$('#viewer').hidden) closeViewer();
-      else if (!$('#formWrap').hidden) closeForm();
-      else if (!$('#detail').hidden) closeDetail();
+      if ($('#confirmBox')) navClose('confirm');
+      else if (!$('#viewer').hidden) navClose('viewer');
+      else if (!$('#formWrap').hidden) navClose('form');
+      else if (!$('#detail').hidden) navClose('detail');
     }
     if (!$('#viewer').hidden){
       if (e.key === 'ArrowLeft') stepViewer(-1);
@@ -1756,7 +1837,7 @@ main{flex:1 1 auto;width:100%;max-width:760px;margin:0 auto;padding:6px 22px 60p
   /* 홈 화면에 앱처럼 설치하기 위한 최소 서비스 워커 (캐시를 쓰지 않아 항상 최신 화면) */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js?v=inungssaem-20261127-2', { scope: './', updateViaCache: 'none' }).catch(function () {});
+      navigator.serviceWorker.register('sw.js?v=inungssaem-20261127-3', { scope: './', updateViaCache: 'none' }).catch(function () {});
     });
   }
 </script>
